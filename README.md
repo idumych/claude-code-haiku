@@ -212,3 +212,13 @@ dead weight, and wiring it up breaks startup by making lazy requires eager.
   /boot/system/non-packaged/data/ssl/certs/`. Node still validates TLS via its
   bundled roots.
 - Unofficial repack, not an Anthropic build.
+
+## Licence
+
+The tooling in this repo - `tools/`, `packaging/`, `bridge/` and the
+documentation - is MIT, see `LICENSE`.
+
+**That does not extend to what it builds.** The resulting `.hpkg` contains
+Claude Code itself, which is Anthropic's proprietary software under Anthropic
+Terms. MIT covers the machinery for recovering and repacking it, not the
+recovered program, and it is why no `.hpkg` is distributed here.

@@ -52,6 +52,7 @@ the file tools cannot see them. Keep work under `/Files`.
 
 | file | side | what |
 |---|---|---|
+| `setup-bridge.sh` | run on the host | installs everything below |
 | `bash-bridge` | guest, as `/bin/bash` | the shim |
 
 There is no launcher script: the two environment variables below are the whole
@@ -81,6 +82,64 @@ Written for one specific arrangement, which you will need to adapt:
 
 The path being *identical* on both sides is the part that matters; `/Files` is
 just what it is called here.
+
+## Set it up
+
+One command, from the Haiku host:
+
+    sh bridge/setup-bridge.sh
+
+It drives the guest over SSH and is idempotent, so re-running it only fixes what
+is missing - it is the repair tool as well as the installer. Override anything
+that differs from the assumptions above:
+
+    GUEST=my-guest HOST_ADDR=10.0.2.2 SHARE=/Files sh bridge/setup-bridge.sh
+
+| variable | default | what |
+|---|---|---|
+| `GUEST` | `bun-linux` | ssh alias from the host to the guest |
+| `SSH_CONFIG` | `~/.ssh/config` | ssh config holding that alias |
+| `HOST_ADDR` | `10.0.2.2` | the host, as seen from inside the guest |
+| `HOST_USER` | current user | user to log in as on the host |
+| `SHARE` | `/Files` | directory to share, same path on both sides |
+
+What it does, in order:
+
+1. **A key for the guest.** Generates `~/.ssh/haiku_bridge` in the guest if it is
+   missing and appends its public half to the host's
+   `~/config/settings/ssh/authorized_keys`.
+2. **An ssh alias `haiku` in the guest**, pointing at `HOST_ADDR`, with
+   `ControlMaster`/`ControlPersist` so bridged shell calls reuse one connection
+   instead of paying a fresh handshake each time. Then checks the guest can
+   actually log in to the host.
+3. **sshfs**, via apt, if it is not already there.
+4. **The mount**, as an `/etc/fstab` entry with `x-systemd.automount` and
+   `nofail`: it attaches on first access, comes back after a reboot, and an
+   unreachable host can never block the guest's boot.
+5. **The shim**, installed as the guest's `/usr/bin/bash`, with a
+   `dpkg-divert` so a `bash` package upgrade lands on `/usr/bin/bash.real`
+   instead of overwriting it. Upgrades keep working; they just land on the real
+   binary the shim delegates to.
+6. **Verification**: a bridged shell must report the host's `uname`, a plain
+   shell must still report `Linux`, and the host's tools must be reachable. It
+   exits non-zero if any of that fails.
+
+### Doing it by hand
+
+If you are adapting this rather than running it, the only two steps that carry
+real traps are the mount and the diversion.
+
+The mount must land on the **same absolute path** as the host, or the file tools
+start lying about where things are. Root does the mounting, which is what
+permits `allow_other` without editing `/etc/fuse.conf`, and incidentally lets
+`sudo` read the mount too.
+
+The diversion must name the path **dpkg records**, which on a usrmerged guest is
+`/usr/bin/bash`, not `/bin/bash` - `dpkg -S /bin/bash` returns *no path found*,
+and a diversion on the wrong path registers cleanly and then protects nothing.
+Use `--rename` only while the real bash is still at `/usr/bin/bash`; if the shim
+is already installed, `--rename` would move the *shim* onto `bash.real` and
+destroy the real bash, so use `--no-rename` then.
 
 ## Run it
 
@@ -133,3 +192,8 @@ Authenticated by copying the native port's `.credentials.json` into
 - **Haiku home is not mounted** - see above. Work under `/Files`.
 - Every bridged shell call is an SSH round trip. `ControlMaster`/`ControlPersist`
   keep one connection alive, but latency is not zero and was not benchmarked.
+- `setup-bridge.sh` has been exercised against an already-configured guest, where
+  every step correctly reported "already present" and the verification passed.
+  Its **first-install branches are untested**: key generation, the first fstab
+  write, and the `dpkg-divert --rename` path that moves the real bash aside. The
+  only guest available here was already set up.

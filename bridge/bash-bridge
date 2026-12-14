@@ -1,0 +1,35 @@
+#!/bin/dash
+# Installed in the Linux guest as /bin/bash; the real bash moves to /bin/bash.real
+#
+# When HAIKU_BRIDGE is set, every shell invocation is forwarded over SSH to the
+# Haiku host and run there, so anything that shells out gets Haiku's tools
+# (pkgman, package, listattr, query, hey) instead of the guest's. Without that
+# variable it hands straight to the real bash, so apt, systemd and the guest's
+# own scripts are untouched.
+#
+# dash, not bash: this file IS /bin/bash in the guest, so a bash shebang would
+# recurse forever.
+#
+# The whole argv is quoted and replayed against Haiku's bash, which covers every
+# way Claude Code starts a shell: `-c CMD`, the persistent
+# `--noprofile --norc` with commands on stdin, and a script path.
+
+[ -n "${HAIKU_BRIDGE:-}" ] || exec /bin/bash.real "$@"
+
+# POSIX single-quote escaping: ' becomes '\'' . Safe for newlines and every
+# metacharacter, which matters because tool calls are arbitrary shell.
+q() {
+    printf "'"
+    printf '%s' "$1" | sed "s/'/'\\\\''/g"
+    printf "'"
+}
+
+# cd to the same absolute path on Haiku. The sshfs mounts make guest and host
+# paths identical, so $PWD needs no translation. A guest-only directory has no
+# counterpart, so fall back to home rather than failing the command outright.
+remote="cd $(q "$PWD") 2>/dev/null || cd \"\$HOME\"; PS1= PS2= TERM=dumb; export PS1 PS2 TERM; exec /bin/bash"
+for a in "$@"; do
+    remote="$remote $(q "$a")"
+done
+
+exec ssh -T -o BatchMode=yes haiku "$remote"

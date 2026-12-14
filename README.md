@@ -117,6 +117,11 @@ fall back to. Forging the identity is worse than useless: the AOT payload is
 native code compiled against that exact build's internal layout. The binary's
 own `GIT_SHA` (`61d7353...`) is not a public commit either.
 
+`bridge/` closes exactly that gap: it gives the Linux guest the host's tools and
+the host's files, so a guest running an unmodified 2.1.339+ can still call
+`pkgman`, create packages, read BFS attributes and drive Haiku apps. See
+`bridge/README.md`.
+
 The only way to run 2.1.339+ on this hardware is the official Linux binary in a
 Linux guest. That guest exists and works (`/Files/Projects/bun-haiku/host/`,
 2.1.346 installed), but Claude Code inside it is a *Linux* process: no `pkgman`,

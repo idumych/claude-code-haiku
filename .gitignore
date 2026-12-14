@@ -1,0 +1,12 @@
+# Never commit the built package: it contains Anthropic's code extracted from
+# their binary, under Anthropic Terms, not an open licence. This repo ships the
+# tooling only - build your own from a copy you are entitled to.
+*.hpkg
+
+# Local scratch, not part of the tooling
+rch.html
+b.md
+site/
+
+# Local Claude Code permissions, machine-specific
+.claude/

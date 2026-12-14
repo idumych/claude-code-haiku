@@ -1,0 +1,38 @@
+name			claude_code_@N@
+version			@VERSION@-@REV@
+architecture		x86_64
+summary			"Claude Code @VERSION@ - unofficial Haiku repack running under Node.js"
+description		"Anthropic Claude Code CLI, packaged for Haiku and Renku OS by recovering the
+JavaScript module graph from the upstream Bun-compiled Linux binary and running
+it under nodejs22 with a Bun-global polyfill.
+
+Upstream ships the JavaScript source embedded in the binary up to and including
+2.1.337; from 2.1.339 on only JavaScriptCore bytecode ships and no published
+artifact carries the source, so @VERSION@ is repackable and later releases are
+not. (Releases 2.1.314-2.1.336 were long believed to be bytecode-only; that was
+a false negative in our own probe, which keyed on a licence banner upstream had
+simply stopped emitting.)
+
+Not an official Anthropic build. Requires an active Claude subscription or
+ANTHROPIC_API_KEY. State is kept in ~/config/settings/claude-code-@N@/ and never
+touches the directories used by the other repack packages.
+Launch with 'claude-@N@'."
+vendor			"Anthropic (repacked, not affiliated)"
+packager		"local build for personal use"
+copyrights	{
+	"2025-2026 Anthropic PBC"
+	}
+licenses	{
+	"Anthropic Terms"
+	}
+urls	{
+	"https://www.anthropic.com/claude-code"
+	}
+provides {
+	claude_code_@N@ = @VERSION@
+	cmd:claude_@N@ = @VERSION@
+	}
+requires {
+	haiku >= r1~beta5
+	nodejs22 >= 22.15
+	}

@@ -1,0 +1,27 @@
+#!/bin/sh
+# Claude Code @VERSION@ — unofficial Haiku/Renku repack running under Node.js.
+# The module graph carries absolute specifiers, so the data directory is fixed
+# at build time: this package must be installed system-wide.
+DATA_DIR=/boot/system/data/claude_code_@N@
+if [ ! -f "$DATA_DIR/root/cli.mjs" ]; then
+  echo "claude-@N@: $DATA_DIR is missing — install this package in /boot/system, not ~/config." >&2
+  exit 1
+fi
+SANDBOX="${CLAUDE_@N@_HOME:-$HOME/config/settings/claude-code-@N@}"
+if [ ! -d "$SANDBOX" ]; then
+  mkdir -p "$SANDBOX"
+  for f in .credentials.json settings.json; do
+    for src in "$HOME/config/settings/claude-code-312" "$HOME/config/settings/claude-code-latest"; do
+      if [ -f "$src/$f" ] && [ ! -f "$SANDBOX/$f" ]; then
+        cp "$src/$f" "$SANDBOX/$f"
+        chmod 600 "$SANDBOX/$f"
+      fi
+    done
+  done
+  [ -f "$SANDBOX/.credentials.json" ] \
+    && echo "claude-@N@: seeded credentials into $SANDBOX" >&2 \
+    || echo "claude-@N@: $SANDBOX is empty; run 'claude-@N@ login' first" >&2
+fi
+export CLAUDE_CONFIG_DIR="$SANDBOX"
+export DISABLE_AUTOUPDATER=1
+exec node --import "$DATA_DIR/bun-polyfill.mjs" "$DATA_DIR/root/cli.mjs" "$@"
